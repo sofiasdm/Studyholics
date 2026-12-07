@@ -43,7 +43,7 @@ export function progressoNivel(pontos, niveis) {
   return { atual, proximo, percentual: Math.min(100, Math.floor((feito / faixa) * 100)), faltam: proximo.pontos_minimos - pontos };
 }
 
-const ROTULO_MOTIVO = { tempo: "Tempo de foco", conclusao: "Pomodoro concluído", resumo: "Resumo da sessão", resgate: "Resgate de recompensa" };
+const ROTULO_MOTIVO = { tempo: "Tempo de foco", conclusao: "Pomodoro concluído", resumo: "Resumo da sessão", resgate: "Resgate de recompensa", streak_login: "Ofensiva de login", };
 export const rotuloMotivo = motivo => ROTULO_MOTIVO[motivo] ?? motivo;
 
 // Transforma o resultado de finalizar_sessao/salvar_resumo em avisos para a tela.

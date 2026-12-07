@@ -69,6 +69,8 @@ h1 span { color: var(--teal); }
 .panel-inner { width: 100%; max-width: 390px; }
 .login-card { background: var(--navy); color: #fff; border-radius: 14px; padding: 21px 22px 28px; margin-top: 24px; display: grid; gap: 16px; }
 .login-card h2 { text-align: center; font-size: 24px; font-weight: 900; margin-bottom: 4px; }
+.remember-option { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #e2e8f0; cursor: pointer; user-select: none; margin-top: -4px; }
+.remember-option input { width: 15px; height: 15px; accent-color: var(--teal); cursor: pointer; margin: 0; }
 .login-card .field { border-color: transparent; min-height: 38px; }
 .login-card .field input { height: 34px; font-size: 12px; }
 .login-card .field.invalid { border-color: var(--error-light); }

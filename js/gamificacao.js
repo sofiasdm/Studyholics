@@ -27,6 +27,7 @@ export const salvarResumo = (idSessao, resumo) =>
 
 export const resgatarRecompensa = codigo => rpc("resgatar_recompensa", { p_codigo: codigo });
 export const carregarPainel = () => rpc("gam_painel");
+export const registrarLoginDiario = () => rpc("registrar_login_diario");
 
 // Sessão do próprio usuário (a RLS filtra)
 export async function buscarSessao(id) {
