@@ -174,8 +174,11 @@ export class PomodoroTimer {
     if (this.onTick) this.onTick(this.formatarTempo());
     if (this.onAlarme) this.onAlarme(mensagem);
   }
-  formatarTempo(ms = this.restanteMs) {
-    const totalSegundos = Math.max(0, Math.ceil(Number(ms) / 1000));
+  formatarTempo(ms) {
+    const restante = ms !== undefined
+      ? Number(ms)
+      : (this.rodando ? Math.max(0, this.fim - Date.now()) : this.restanteMs);
+    const totalSegundos = Math.max(0, Math.ceil(restante / 1000));
     const minutos = Math.floor(totalSegundos / 60);
     const segundos = totalSegundos % 60;
     return `${String(minutos).padStart(2, "0")}:${String(segundos).padStart(2, "0")}`;
