@@ -17,6 +17,8 @@ export class PomodoroTimer {
     this.onAlarme = onAlarme;
     this.onMudarSessao = onMudarSessao;
     this.onConcluir = onConcluir;
+
+    
   }
 
   get rodando() { return this.intervalo !== null; }
@@ -171,5 +173,11 @@ export class PomodoroTimer {
     this.ultimo = inicio;
     if (this.onTick) this.onTick(this.formatarTempo());
     if (this.onAlarme) this.onAlarme(mensagem);
+  }
+  formatarTempo(ms = this.restanteMs) {
+    const totalSegundos = Math.max(0, Math.ceil(Number(ms) / 1000));
+    const minutos = Math.floor(totalSegundos / 60);
+    const segundos = totalSegundos % 60;
+    return `${String(minutos).padStart(2, "0")}:${String(segundos).padStart(2, "0")}`;
   }
 }
