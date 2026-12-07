@@ -163,8 +163,7 @@ function fecharAvisoErro() {
   }
 }
 
-function showNotice(message, kind = "error") {
-  document.addEventListener("click", e => {
+document.addEventListener("click", e => {
   if (e.target.closest("#btn-fechar-erro") || e.target === $("modal-aviso-erro")) {
     fecharAvisoErro();
   }
@@ -175,6 +174,10 @@ document.addEventListener("keydown", e => {
     fecharAvisoErro();
   }
 });
+
+let avisoTimeout = null;
+function showNotice(message, kind = "error") {
+  clearTimeout(avisoTimeout);
 
   const box = $("pomodoro-aviso");
   const modal = $("modal-aviso-erro");
@@ -193,6 +196,10 @@ document.addEventListener("keydown", e => {
   box.textContent = message;
   box.dataset.kind = kind;
   box.hidden = false;
+
+  avisoTimeout = setTimeout(() => {
+    box.hidden = true;
+  }, 5000);
 }
 
 function config() {
@@ -203,6 +210,7 @@ function config() {
   return result;
 }
 function toggleRunning() {
+  showNotice("");
   const button = $("btn-pausar-continuar");
   if (clock.rodando) { clock.pausar(); button.innerHTML = '<i class="fa-solid fa-play"></i> Continuar'; }
   else { clock.iniciar(); button.innerHTML = '<i class="fa-solid fa-pause"></i> Pausar'; }
