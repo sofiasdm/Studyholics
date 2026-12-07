@@ -4,7 +4,7 @@
 // em milissegundos (só enquanto está em modo foco e rodando).
 export class PomodoroTimer {
   constructor(onTick, onAlarme, onMudarSessao, onConcluir) {
-    this.config = { foco: 25, pausaCurta: 5, pausaLonga: 10, intervalosPausaLonga: 4 };
+    this.config = { foco: 25, pausaCurta: 5, pausaLonga: 10, intervalosPausaLonga: 4, sessoes: 4 };  // valores padrão
     this.modo = "foco";          // 'foco', 'pausaCurta' ou 'pausaLonga'
     this.ciclosCompletos = 0;    // pomodoros de foco concluídos
     this.restanteMs = this.config.foco * 60000;
@@ -140,21 +140,28 @@ export class PomodoroTimer {
   }
 
   // Troca de fase com o cronômetro rodando; encerra ao completar os ciclos configurados
+  // Troca de fase com o cronômetro rodando; encerra ao completar as sessões configuradas
   alternarModo(inicio = Date.now()) {
     let mensagem;
     if (this.modo === "foco") {
       this.ciclosCompletos++;
-      if (this.ciclosCompletos >= this.config.intervalosPausaLonga) {
+      if (this.ciclosCompletos >= this.config.sessoes) {
         this.pausar();
         this.restanteMs = 0;
         if (this.onTick) this.onTick("00:00");
         if (this.onConcluir) this.onConcluir();
         return;
       }
-      if (this.onMudarSessao) this.onMudarSessao(this.ciclosCompletos + 1);
-      this.modo = "pausaCurta";
-      this.restanteMs = this.config.pausaCurta * 60000;
-      mensagem = "Pausa curta! Respire um pouco.";
+      if (this.onMudarSessao) this.onMudarSessao(this.ciclosCompletos + 1, this.config.sessoes);
+      if (this.ciclosCompletos % this.config.intervalosPausaLonga === 0) {
+        this.modo = "pausaLonga";
+        this.restanteMs = this.config.pausaLonga * 60000;
+        mensagem = "Pausa longa! Aproveite para descansar bem.";
+      } else {
+        this.modo = "pausaCurta";
+        this.restanteMs = this.config.pausaCurta * 60000;
+        mensagem = "Pausa curta! Respire um pouco.";
+      }
     } else {
       this.modo = "foco";
       this.restanteMs = this.config.foco * 60000;
@@ -164,12 +171,5 @@ export class PomodoroTimer {
     this.ultimo = inicio;
     if (this.onTick) this.onTick(this.formatarTempo());
     if (this.onAlarme) this.onAlarme(mensagem);
-  }
-
-  formatarTempo() {
-    const t = this.tempoRestante;
-    const min = Math.floor(t / 60).toString().padStart(2, "0");
-    const seg = (t % 60).toString().padStart(2, "0");
-    return `${min}:${seg}`;
   }
 }

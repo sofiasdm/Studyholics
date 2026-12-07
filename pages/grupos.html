@@ -10,34 +10,26 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../css/global.css">
   <link rel="stylesheet" href="../css/grupos.css">
+  <link rel="stylesheet" href="../css/sidebar.css">
+  <script type="module" src="../js/sidebar.js"></script>
   <script type="module" src="../js/grupos.js"></script>
 </head>
 <body class="groups-app">
-  <aside class="groups-sidebar">
-    <div>
-      <a class="groups-brand" href="pagina-inicial.html" aria-label="Studyholics, página inicial">
-        <img src="../assets/imagens/studyholics-mark.png" alt="">
-        <strong>Study<span>holics</span></strong>
-        <small>Estude. Evolua. Compartilhe</small>
-      </a>
-      <nav class="groups-nav" aria-label="Principal">
-        <a href="pagina-inicial.html"><i class="fa-solid fa-house"></i> Início</a>
-        <a href="pomodoro.html"><i class="fa-solid fa-book-open"></i> Estudar</a>
-        <a class="active" href="grupos.html" aria-current="page"><i class="fa-solid fa-users"></i> Grupos</a>
-        <a href="perfil.html"><i class="fa-solid fa-user"></i> Perfil</a>
-      </nav>
-    </div>
-    <div class="groups-sidebar-bottom">
-      <button type="button" id="btn-sair"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sair</button>
-    </div>
-  </aside>
+  <aside id="sidebar"></aside>
 
   <div class="groups-shell">
     <header class="groups-topbar">
       <label class="groups-search"><i class="fa-solid fa-magnifying-glass"></i><input id="busca-grupos" type="search" placeholder="Buscar grupos..." aria-label="Buscar grupos"></label>
-      <div class="groups-top-actions"><a href="perfil.html" class="groups-avatar" aria-label="Perfil"><i class="fa-solid fa-user"></i></a></div>
+      <div class="groups-top-actions">
+        <button type="button" class="groups-notif-btn" aria-label="Notificações">
+          <i class="fas fa-bell"></i>
+          <span class="groups-notif-dot bg-red-500" hidden></span>
+        </button>
+        <a href="perfil.html" class="groups-avatar" aria-label="Perfil"><i class="fa-solid fa-user"></i></a>
+      </div>
     </header>
     <main class="groups-main">
+
       <p id="groups-status" class="groups-status" role="status" hidden></p>
 
       <section id="view-list" class="groups-view">
@@ -97,7 +89,7 @@
 
       <section id="view-detail" class="groups-view" hidden>
         <button class="back-button" type="button" data-back><i class="fa-solid fa-chevron-left"></i> Voltar aos grupos</button>
-        <div class="group-title-row"><div class="group-title"><span id="group-avatar" class="group-title-icon"><i class="fa-solid fa-users"></i></span><div><h1 id="group-name"></h1><span id="group-count"></span><p id="group-description"></p></div></div><button id="leave-group" class="outline-danger" type="button">Sair do grupo</button></div>
+        <div class="group-title-row"><div class="group-title"><span id="group-avatar" class="group-title-icon"><i class="fa-solid fa-users"></i></span><div><h1 id="group-name"></h1><div class="group-meta-line"><span id="group-count"></span><span id="group-streak" class="group-streak-badge" hidden></span></div><p id="group-description"></p></div></div><button id="leave-group" class="outline-danger" type="button">Sair do grupo</button></div>
         <nav class="group-tabs" aria-label="Seções do grupo"><button class="selected" type="button" data-tab="conversas">Conversas</button><button type="button" data-tab="feed">Feed</button><button type="button" data-tab="estudos">Estudos</button><button type="button" data-tab="membros">Membros</button><button type="button" data-tab="sobre">Sobre</button></nav>
 
         <div id="tab-conversas" class="group-tab-panel"><div class="chat-card"><div class="chat-header"><h2>Conversas do grupo</h2><p>Compartilhe dúvidas, ideias e descobertas com os membros.</p></div><button id="older-messages" class="text-button" type="button" hidden>Carregar mensagens anteriores</button><div id="messages" class="messages" aria-live="polite"></div><form id="message-form" class="message-composer"><label class="sr-only" for="message-text">Sua mensagem</label><div class="message-fields"><textarea id="message-text" maxlength="2000" rows="2" placeholder="Escreva uma mensagem..."></textarea><label class="group-file">Anexar mídia<input id="message-media" type="file" data-group-file="media"></label></div><button class="primary-button" type="submit" aria-label="Enviar mensagem"><i class="fa-solid fa-paper-plane"></i><span>Enviar</span></button></form></div></div>

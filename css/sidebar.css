@@ -11,9 +11,9 @@
 .sh-logo { display: flex; flex-direction: column; align-items: center; padding: 2rem; border-bottom: 1px solid rgba(255,255,255,.1); }
 .sh-logo-img { width: 4rem; height: 4rem; margin-bottom: .75rem; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .sh-logo-img img { max-width: 100%; height: auto; }
-.sh-logo h1 { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 700; letter-spacing: .025em; color: #fff; }
-.sh-logo h1 span { color: #44BBA4; }
-.sh-logo p { margin: .25rem 0 0; font-size: 8px; line-height: 1.5; letter-spacing: .05em; color: #fff; }
+.sh-logo h1 { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 800; letter-spacing: .025em; color: #fff; -webkit-font-smoothing: antialiased; }
+.sh-logo h1 span { color: #44BBA4; font-weight: 800; }
+.sh-logo p { margin: .25rem 0 0; font-size: 8px; line-height: 1.5; font-weight: 600; letter-spacing: .05em; color: #fff; -webkit-font-smoothing: antialiased; }
 .sh-nav { display: flex; flex-direction: column; gap: .5rem; margin-top: 1.5rem; padding: 0 1rem; }
 .sh-link { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border-radius: .5rem; color: #d1d5db;
   border-left: 4px solid transparent; transition: background-color .15s, color .15s; font-size: 1rem; line-height: 1.5rem; }

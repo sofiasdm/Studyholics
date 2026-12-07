@@ -1,6 +1,6 @@
 // js/topbar.js
 // Barra do topo (busca, sino e foto): o botão de perfil abre o Perfil e o sino abre o pop-up de notificações.
-// Carregado pelo sidebar.js; se a página não tiver esses botões, não faz nada.
+// Carregado pelo sidebar.js ou diretamente pela página.
 import { supabase } from "./supabaseClient.js";
 
 const cabecalho = document.querySelector("header");
@@ -14,20 +14,37 @@ if (usuario) {
   usuario.addEventListener("click", () => { location.href = "perfil.html"; });
 }
 
-if (sino) {
+function esc(texto) {
+  return String(texto ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+function tempoRelativo(iso) {
+  if (!iso) return "";
+  const diffMin = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (diffMin < 1) return "agora";
+  if (diffMin < 60) return `há ${diffMin} min`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `há ${diffH}h`;
+  const diffD = Math.floor(diffH / 24);
+  return diffD === 1 ? "ontem" : `há ${diffD} dias`;
+}
+
+if (sino && !sino.dataset.shNotifInit) {
+  sino.dataset.shNotifInit = "1";
   sino.type = "button";
   sino.setAttribute("aria-label", "Notificações");
   sino.setAttribute("aria-expanded", "false");
 
-  // Garante a bolinha vermelha indicadora (cria se não existir no HTML)
   let badge = sino.querySelector(".bg-red-500");
   if (!badge) {
     badge = document.createElement("span");
     badge.className = "absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-pageBg";
     sino.append(badge);
   }
+  badge.hidden = true;
 
-  // Cria o pop-up estilizado (funciona tanto em telas com Tailwind quanto com CSS puro)
   const painel = document.createElement("div");
   painel.className = "sh-notif";
   painel.hidden = true;
@@ -37,7 +54,7 @@ if (sino) {
     position: "absolute",
     top: "calc(100% + 12px)",
     right: "0",
-    width: "320px",
+    width: "340px",
     maxWidth: "calc(100vw - 2rem)",
     backgroundColor: "#ffffff",
     borderRadius: "1rem",
@@ -52,11 +69,21 @@ if (sino) {
   sino.parentElement.style.position = "relative";
   sino.parentElement.append(painel);
 
-  const CHAVE_LIDAS = "studyholics_notif_lidas";
+  const CHAVE_LIDAS = "studyholics_notif_lidas_v2";
   let itens = [];
 
+  function obterLidas() {
+    try { return new Set(JSON.parse(localStorage.getItem(CHAVE_LIDAS) || "[]")); }
+    catch { return new Set(); }
+  }
+
+  function salvarLidas(set) {
+    try { localStorage.setItem(CHAVE_LIDAS, JSON.stringify([...set].slice(-120))); }
+    catch { /* ignora */ }
+  }
+
   function renderizarPainel() {
-    const lidas = new Set(JSON.parse(localStorage.getItem(CHAVE_LIDAS) || "[]"));
+    const lidas = obterLidas();
     const naoLidas = itens.filter(n => !lidas.has(n.id));
     badge.hidden = naoLidas.length === 0;
 
@@ -64,46 +91,144 @@ if (sino) {
       ? itens.map(n => {
           const lida = lidas.has(n.id);
           return `
-            <a href="${n.link}" style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;text-decoration:none;color:inherit;background:${lida ? "#ffffff" : "#f0fdf9"};border-bottom:1px solid #f3f4f6;transition:background .15s;">
+            <a href="${esc(n.link)}" data-notif-id="${esc(n.id)}" style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;text-decoration:none;color:inherit;background:${lida ? "#ffffff" : "#f0fdf9"};border-bottom:1px solid #f3f4f6;transition:background .15s;">
               <div style="width:34px;height:34px;border-radius:50%;background:${n.corBg};color:${n.corIcone};display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">
                 <i class="fas ${n.icone}" style="font-size:14px;"></i>
               </div>
               <div style="flex:1;min-width:0;">
-                <p style="margin:0;font-size:13px;font-weight:${lida ? "700" : "800"};color:#0B1F44;line-height:1.3;">${n.titulo}</p>
-                <p style="margin:3px 0 0;font-size:12px;color:#6b7280;line-height:1.35;">${n.descricao}</p>
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
+                  <p style="margin:0;font-size:13px;font-weight:${lida ? "700" : "800"};color:#0B1F44;line-height:1.3;">${esc(n.titulo)}</p>
+                  ${n.quando ? `<span style="font-size:10px;font-weight:700;color:#94a3b8;white-space:nowrap;">${esc(n.quando)}</span>` : ""}
+                </div>
+                <p style="margin:3px 0 0;font-size:12px;color:#6b7280;line-height:1.35;">${esc(n.descricao)}</p>
               </div>
               ${lida ? "" : '<span style="width:8px;height:8px;border-radius:50%;background:#44BBA4;flex-shrink:0;margin-top:6px;"></span>'}
             </a>`;
         }).join("")
-      : `<p style="padding:24px 16px;margin:0;text-align:center;font-size:13px;color:#6b7280;">Você não tem notificações no momento.</p>`;
+      : `<p style="padding:24px 16px;margin:0;text-align:center;font-size:13px;color:#6b7280;">Tudo em dia! Nenhuma notificação nova.</p>`;
 
     painel.innerHTML = `
       <div style="padding:14px 16px;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;justify-content:space-between;background:#f8fafc;">
-        <strong style="font-size:14px;font-weight:800;color:#0B1F44;">Notificações</strong>
-        ${naoLidas.length > 0 ? '<button type="button" id="sh-marcar-lidas" style="background:none;border:none;color:#44BBA4;font-size:12px;font-weight:700;cursor:pointer;padding:0;">Marcar como lidas</button>' : ""}
+        <strong style="font-size:14px;font-weight:800;color:#0B1F44;">Notificações ${naoLidas.length > 0 ? `(${naoLidas.length})` : ""}</strong>
+        ${naoLidas.length > 0 ? '<button type="button" id="sh-marcar-lidas" style="background:none;border:none;color:#44BBA4;font-size:12px;font-weight:800;cursor:pointer;padding:0;">Marcar tudo como lido</button>' : ""}
       </div>
-      <div style="max-height:300px;overflow-y:auto;">${listaHtml}</div>
+      <div style="max-height:330px;overflow-y:auto;">${listaHtml}</div>
     `;
 
     painel.querySelector("#sh-marcar-lidas")?.addEventListener("click", e => {
       e.stopPropagation();
-      localStorage.setItem(CHAVE_LIDAS, JSON.stringify(itens.map(n => n.id)));
+      const set = obterLidas();
+      itens.forEach(n => set.add(n.id));
+      salvarLidas(set);
       renderizarPainel();
+    });
+
+    painel.querySelectorAll("[data-notif-id]").forEach(el => {
+      el.addEventListener("click", () => {
+        const set = obterLidas();
+        set.add(el.dataset.notifId);
+        salvarLidas(set);
+      });
     });
   }
 
   async function carregarNotificacoes() {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = new Date().toLocaleDateString("en-CA");
     const lista = [];
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        const [{ data: ofensiva }, { data: grupos }] = await Promise.all([
+        const uid = session.user.id;
+        const [
+          { data: ofensiva },
+          { data: grupos },
+          { data: ofensivasGrupos },
+          { data: historico },
+        ] = await Promise.all([
           supabase.rpc("gam_ofensiva"),
-          supabase.from("membro_grupo").select("id_grupo").eq("id_usuario", session.user.id),
+          supabase.rpc("grupo_listar"),
+          supabase.rpc("grupos_ofensivas_usuario"),
+          supabase.from("gam_pontos_historico")
+            .select("id, motivo, pontos, criado_em")
+            .eq("id_usuario", uid)
+            .order("criado_em", { ascending: false })
+            .limit(3),
         ]);
 
+        const listaGrupos = Array.isArray(grupos) ? grupos : [];
+        const mapaStreaks = ofensivasGrupos && typeof ofensivasGrupos === "object" ? ofensivasGrupos : {};
+
+        // 1. Alerta de ofensiva coletiva de grupo em risco hoje
+        listaGrupos.forEach(g => {
+          const st = mapaStreaks[String(g.id)];
+          if (st && Number(st.dias_seguidos) > 0 && !st.ativa_hoje) {
+            const disc = Array.isArray(g.disciplinas) && g.disciplinas[0]
+              ? `?disciplina=${encodeURIComponent(g.disciplinas[0])}`
+              : "";
+            lista.push({
+              id: `grupo-risco-${g.id}-${hoje}`,
+              icone: "fa-fire",
+              corBg: "#ffedd5",
+              corIcone: "#ea580c",
+              titulo: `Ofensiva em risco: ${g.nome}`,
+              descricao: `O grupo está com ${st.dias_seguidos} ${st.dias_seguidos === 1 ? "dia" : "dias"} seguidos, mas ninguém estudou hoje ainda!`,
+              link: `pomodoro.html${disc}`,
+              quando: "hoje",
+            });
+          }
+        });
+
+        // 2. Mensagens e publicações recentes nos grupos do usuário
+        if (listaGrupos.length > 0) {
+          const idsGrupos = listaGrupos.map(g => g.id);
+          const nomesGrupos = Object.fromEntries(listaGrupos.map(g => [g.id, g.nome]));
+
+          const [{ data: msgs }, { data: posts }] = await Promise.all([
+            supabase.from("mensagem_grupo")
+              .select("id, id_grupo, id_usuario, conteudo, criado_em")
+              .in("id_grupo", idsGrupos)
+              .neq("id_usuario", uid)
+              .order("criado_em", { ascending: false })
+              .limit(2),
+            supabase.from("post_grupo")
+              .select("id, id_grupo, id_usuario, titulo, texto, criado_em")
+              .in("id_grupo", idsGrupos)
+              .neq("id_usuario", uid)
+              .order("criado_em", { ascending: false })
+              .limit(2),
+          ]);
+
+          (msgs || []).forEach(m => {
+            const resumoMsg = (m.conteudo || "Enviou uma mídia").slice(0, 55);
+            lista.push({
+              id: `msg-${m.id}`,
+              icone: "fa-comments",
+              corBg: "#e0f2fe",
+              corIcone: "#0284c7",
+              titulo: `Nova mensagem em ${nomesGrupos[m.id_grupo] || "Grupo"}`,
+              descricao: resumoMsg,
+              link: `grupos.html?grupo=${encodeURIComponent(m.id_grupo)}`,
+              quando: tempoRelativo(m.criado_em),
+            });
+          });
+
+          (posts || []).forEach(p => {
+            const resumoPost = (p.titulo || p.texto || "Nova publicação no feed").slice(0, 55);
+            lista.push({
+              id: `post-${p.id}`,
+              icone: "fa-newspaper",
+              corBg: "#e0e7ff",
+              corIcone: "#4338ca",
+              titulo: `Novo post em ${nomesGrupos[p.id_grupo] || "Grupo"}`,
+              descricao: resumoPost,
+              link: `grupos.html?grupo=${encodeURIComponent(p.id_grupo)}`,
+              quando: tempoRelativo(p.criado_em),
+            });
+          });
+        }
+
+        // 3. Status da ofensiva individual de estudo
         const dias = Number(ofensiva) || 0;
         if (dias > 0) {
           lista.push({
@@ -111,9 +236,10 @@ if (sino) {
             icone: "fa-fire",
             corBg: "#ffedd5",
             corIcone: "#ea580c",
-            titulo: `Ofensiva de ${dias} ${dias === 1 ? "dia" : "dias"}!`,
-            descricao: "Continue estudando hoje para manter sua sequência ativa.",
+            titulo: `Ofensiva pessoal: ${dias} ${dias === 1 ? "dia" : "dias"}!`,
+            descricao: "Continue concluindo sessões Pomodoro para manter sua sequência.",
             link: "pomodoro.html",
+            quando: "hoje",
           });
         } else {
           lista.push({
@@ -122,19 +248,35 @@ if (sino) {
             corBg: "#ccfbf1",
             corIcone: "#0d9488",
             titulo: "Hora de focar nos estudos",
-            descricao: "Inicie uma sessão Pomodoro hoje para iniciar sua ofensiva.",
+            descricao: "Conclua uma sessão de pelo menos 10 min hoje para iniciar sua ofensiva.",
             link: "pomodoro.html",
+            quando: "hoje",
           });
         }
 
-        if (!grupos || grupos.length === 0) {
+        // 4. Últimos pontos e conquistas do usuário
+        (historico || []).forEach(h => {
+          if (!h.pontos || Number(h.pontos) <= 0) return;
+          lista.push({
+            id: `pts-${h.id}`,
+            icone: "fa-star",
+            corBg: "#fef3c7",
+            corIcone: "#d97706",
+            titulo: `+${h.pontos} pontos ganhos`,
+            descricao: h.motivo || "Recompensa de atividade no Studyholics.",
+            link: "perfil.html",
+            quando: tempoRelativo(h.criado_em),
+          });
+        });
+
+        if (listaGrupos.length === 0) {
           lista.push({
             id: "dica-grupos",
             icone: "fa-users",
             corBg: "#e0e7ff",
             corIcone: "#4338ca",
             titulo: "Estude em comunidade",
-            descricao: "Entre ou crie um grupo de estudos para disputar o ranking semanal.",
+            descricao: "Entre ou crie um grupo para manter ofensiva coletiva e disputar o ranking.",
             link: "grupos.html",
           });
         }
@@ -143,16 +285,6 @@ if (sino) {
       console.warn("Não foi possível carregar notificações dinâmicas:", err);
     }
 
-    lista.push({
-      id: "boas-vindas-v1",
-      icone: "fa-star",
-      corBg: "#fef3c7",
-      corIcone: "#d97706",
-      titulo: "Bem-vindo(a) ao Studyholics!",
-      descricao: "Complete sessões e escreva resumos para subir de nível.",
-      link: "perfil.html",
-    });
-
     itens = lista;
     renderizarPainel();
   }
@@ -160,8 +292,10 @@ if (sino) {
   const fechar = () => { painel.hidden = true; sino.setAttribute("aria-expanded", "false"); };
   sino.addEventListener("click", e => {
     e.stopPropagation();
-    painel.hidden = !painel.hidden;
-    sino.setAttribute("aria-expanded", String(!painel.hidden));
+    const abrindo = painel.hidden;
+    painel.hidden = !abrindo;
+    sino.setAttribute("aria-expanded", String(abrindo));
+    if (abrindo) carregarNotificacoes();
   });
   document.addEventListener("click", e => { if (!painel.contains(e.target)) fechar(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") fechar(); });

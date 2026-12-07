@@ -3,7 +3,7 @@
 // e sessões (gam_sessao).
 import { supabase } from "./supabaseClient.js";
 import { exigirLogin } from "./protecao.js";
-import { carregarPainel } from "./gamificacao.js";
+import { carregarPainel, registrarLoginDiario } from "./gamificacao.js";
 import { FUSO_ESTUDOS, chaveLocal, minutosDaSemana, somarDias } from "./estudo-datas.js";
 
 const META_SEMANAL_MIN = 360; // 6h. O banco ainda não guarda meta, então fica aqui.
@@ -74,6 +74,50 @@ function renderOfensiva(value) {
   const days = Number(value) || 0;
   $("home-streak-count").textContent = days;
   $("home-streak-label").textContent = days === 1 ? "dia seguido estudando" : "dias seguidos estudando";
+}
+
+function renderLoginStreak(info) {
+  const diasSeguidos = Number(info?.dias_seguidos) || 0;
+  const diaCiclo = Number(info?.dia_ciclo) || 0;
+  const semana = Number(info?.semana) || 1;
+  const proximosPts = Number(info?.proximos_pontos) || 5;
+  const tabela = Array.isArray(info?.tabela_semana) && info.tabela_semana.length === 7
+    ? info.tabela_semana
+    : [5, 5, 10, 15, 20, 25, 30];
+  const grade = $("login-streak-dias");
+
+  const rotuloDias = diasSeguidos === 1 ? "1 dia seguido" : `${diasSeguidos} dias seguidos`;
+  $("login-streak-badge").textContent = `Semana ${semana} · ${rotuloDias}`;
+  $("login-streak-texto").textContent = info?.concedido
+    ? `Você ganhou +${info.pontos_ganhos} pts hoje! Volte amanhã para ganhar +${proximosPts} pts.`
+    : `Bônus de hoje já resgatado! Amanhã você ganha +${proximosPts} pts.`;
+
+  if (!grade) return;
+  const itens = tabela.map((pts, i) => {
+    const dia = i + 1;
+    const concluido = dia <= diaCiclo;
+    const atual = dia === diaCiclo;
+
+    const card = document.createElement("div");
+    card.className = "rounded-2xl px-2.5 py-2 text-center border transition-all " +
+      (atual
+        ? "bg-darkBlue text-white border-darkBlue shadow-sm"
+        : concluido
+          ? "bg-mintLight/70 text-darkBlue border-mint"
+          : "bg-gray-50 text-textMuted border-gray-200");
+
+    const rotulo = document.createElement("span");
+    rotulo.className = "block text-[10px] font-bold uppercase opacity-80";
+    rotulo.textContent = `Dia ${dia}`;
+
+    const valor = document.createElement("strong");
+    valor.className = "block text-xs font-extrabold mt-0.5 " + (atual ? "text-mint" : "");
+    valor.textContent = `+${pts}`;
+
+    card.append(rotulo, valor);
+    return card;
+  });
+  grade.replaceChildren(...itens);
 }
 
 function itemSessao(s) {
@@ -165,6 +209,13 @@ async function atualizarIndicadores() {
 
 async function iniciar() {
   if (!(await exigirLogin())) return;
+  let infoLoginStreak = null;
+  try {
+    infoLoginStreak = await registrarLoginDiario();
+  } catch (e) {
+    console.error(e);
+  }
+  renderLoginStreak(infoLoginStreak);
   $("btn-sair").addEventListener("click", e => { e.preventDefault(); sair(); });
 
   const { data: { session } } = await supabase.auth.getSession();

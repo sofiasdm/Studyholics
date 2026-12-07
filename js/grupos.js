@@ -6,7 +6,7 @@ import { participantLink } from "./grupos-perfis.js";
 import { criarGrupo } from "./grupos-util.js";
 
 const $ = id => document.getElementById(id);
-const state = { userId: null, groups: [], group: null, tab: "conversas", messages: new Map() };
+const state = { userId: null, groups: [], group: null, streaks: {}, group: null, tab: "conversas", messages: new Map() };
 const pageSize = 24;
 let directoryRequest = 0;
 let directoryCursor = null;
@@ -74,7 +74,17 @@ function groupCard(group, onClick) {
   const icon = el("span", "group-list-icon");
   setGroupAvatar(icon, group.foto_grupo);
   const copy = el("div", "group-list-copy");
-  copy.append(el("strong", "", group.nome));
+  const title = el("strong", "", group.nome);
+  const streak = state.streaks?.[String(group.id)];
+  if (streak?.dias_seguidos > 0) {
+    const badge = el("span", "group-card-streak");
+    badge.innerHTML = `<i class="fa-solid fa-fire" aria-hidden="true"></i> ${streak.dias_seguidos}d`;
+    badge.title = streak.ativa_hoje
+      ? `Ofensiva de ${streak.dias_seguidos} ${streak.dias_seguidos === 1 ? "dia" : "dias"} mantida hoje`
+      : `Ofensiva de ${streak.dias_seguidos} ${streak.dias_seguidos === 1 ? "dia" : "dias"} — estude hoje para manter!`;
+    title.append(badge);
+  }
+  copy.append(title);
   if (group.membros != null) {
     copy.append(el("small", "", `${group.membros} ${group.membros === 1 ? "membro" : "membros"}`));
   }
@@ -89,7 +99,12 @@ function groupCard(group, onClick) {
 
 async function loadList() {
   try {
-    state.groups = await rpc("grupo_listar");
+    const [groups, streaks] = await Promise.all([
+      rpc("grupo_listar"),
+      rpc("grupos_ofensivas_usuario").catch(() => ({}))
+    ]);
+    state.groups = groups;
+    state.streaks = streaks || {};
     renderList();
   } catch (e) {
     $("groups-list").replaceChildren(el("p", "groups-empty", "Não foi possível carregar seus grupos."));
@@ -401,6 +416,30 @@ async function refreshStudy() {
     item.append(avatar, copy); return item;
   }) : [el("p", "groups-empty", "Ninguém está estudando uma disciplina do grupo agora.")]));
 }
+
+async function refreshGroupStreak(id = state.group?.id) {
+  if (!id) return;
+  try {
+    const info = await rpc("grupo_ofensiva", { p_grupo: id });
+    if (state.group?.id !== id) return;
+    state.streaks[String(id)] = info;
+    const badge = $("group-streak");
+    const dias = Number(info?.dias_seguidos) || 0;
+    badge.hidden = false;
+    badge.classList.toggle("pendente", !info?.ativa_hoje);
+    if (dias === 0) {
+      badge.innerHTML = `<i class="fa-solid fa-fire" aria-hidden="true"></i> 0 dias · estude hoje para iniciar`;
+    } else if (info.ativa_hoje) {
+      const por = info.mantida_por ? ` · mantida hoje por ${info.mantida_por}` : " · mantida hoje";
+      badge.innerHTML = `<i class="fa-solid fa-fire" aria-hidden="true"></i> ${dias} ${dias === 1 ? "dia seguido" : "dias seguidos"}${por}`;
+    } else {
+      badge.innerHTML = `<i class="fa-solid fa-fire" aria-hidden="true"></i> ${dias} ${dias === 1 ? "dia" : "dias"} · estude hoje para não perder!`;
+    }
+  } catch {
+    $("group-streak").hidden = true;
+  }
+}
+
 async function reloadDetail() {
   const id = state.group?.id;
   if (!id) return;
@@ -409,6 +448,7 @@ async function reloadDetail() {
   state.group = group;
   renderDetail();
 }
+
 async function openGroup(id) {
   try {
     const group = await rpc("grupo_detalhes", { p_grupo: id });
@@ -420,6 +460,8 @@ async function openGroup(id) {
     $("message-form").reset();
     $("older-messages").hidden = true;
     renderDetail(true);
+    $("group-streak").hidden = true;
+    refreshGroupStreak(id);
     show("detail");
     selectTab("conversas");
     history.replaceState(null, "", `?grupo=${encodeURIComponent(id)}`);
@@ -700,6 +742,7 @@ $("delete-group").addEventListener("click", async () => {
 function refreshCurrent(forceFeed = false) {
   if (document.hidden || !state.group) return;
   refreshMessages().catch(error);
+  refreshGroupStreak();
   if (state.tab === "feed") refreshGroupFeed(forceFeed);
   if (state.tab === "estudos") refreshStudy().catch(error);
   if (state.tab === "membros") reloadDetail().catch(error);

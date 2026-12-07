@@ -37,8 +37,8 @@ const clock = new PomodoroTimer(
     tocarAlarme();
     showNotice(message, "info");
   },
-  count => {
-    $("contador-sessao").textContent = `Sessão: ${count}`;
+  (count, total) => {
+    $("contador-sessao").textContent = `Sessão: ${count} de ${total || clock.config.sessoes} `;
   },
   () => {
     tocarAlarme();
@@ -67,7 +67,42 @@ function show(screen) {
 
 const CHAVE_ESTADO = "studyholics.pomodoro.v1";
 const CHAVE_TUTORIAL = "studyholics.pomodoro.tutorial.v1";
-const IDS_TEMPOS = ["input-foco", "input-pausa-curta", "input-pausa-longa", "input-intervalo"];
+const IDS_TEMPOS = ["input-foco", "input-pausa-curta", "input-pausa-longa", "input-intervalo", "input-sessoes"];
+const PRESETS_POMODORO = {
+  rapido:   { foco: 15, pausaCurta: 3,  pausaLonga: 10, intervalosPausaLonga: 2, sessoes: 2 },
+  classico: { foco: 25, pausaCurta: 5,  pausaLonga: 15, intervalosPausaLonga: 4, sessoes: 4 },
+  focado:   { foco: 45, pausaCurta: 10, pausaLonga: 20, intervalosPausaLonga: 2, sessoes: 2 },
+  maratona: { foco: 50, pausaCurta: 10, pausaLonga: 25, intervalosPausaLonga: 3, sessoes: 4 },
+};
+
+function atualizarPresetAtivo() {
+  const atual = {
+    foco: Number($("input-foco").value),
+    pausaCurta: Number($("input-pausa-curta").value),
+    pausaLonga: Number($("input-pausa-longa").value),
+    intervalosPausaLonga: Number($("input-intervalo").value),
+    sessoes: Number($("input-sessoes").value),
+  };
+  document.querySelectorAll("[data-preset]").forEach(btn => {
+    const p = PRESETS_POMODORO[btn.dataset.preset];
+    const igual = p && Object.keys(p).every(k => p[k] === atual[k]);
+    btn.classList.toggle("ativo", Boolean(igual));
+    btn.setAttribute("aria-pressed", String(Boolean(igual)));
+  });
+}
+
+function aplicarPreset(chave) {
+  const p = PRESETS_POMODORO[chave];
+  if (!p) return;
+  $("input-foco").value = p.foco;
+  $("input-pausa-curta").value = p.pausaCurta;
+  $("input-pausa-longa").value = p.pausaLonga;
+  $("input-intervalo").value = p.intervalosPausaLonga;
+  $("input-sessoes").value = p.sessoes;
+  $("input-foco").dispatchEvent(new Event("input"));
+  atualizarPresetAtivo();
+  salvarEstado();
+}
 let usuarioId = null;
 
 function limparEstado() { try { localStorage.removeItem(CHAVE_ESTADO); } catch { /* sem armazenamento */ } }
@@ -89,6 +124,7 @@ function restaurarEstado() {
 
   IDS_TEMPOS.forEach((id, i) => { const n = String(e.tempos?.[i] ?? "").replace(/\D/g, ""); if (n) $(id).value = n; });
   $("input-foco").dispatchEvent(new Event("input"));
+  atualizarPresetAtivo();
   if (!new URLSearchParams(location.search).get("disciplina") && [...$("disc-nome").options].some(o => o.value === e.disc)) {
     $("disc-nome").value = e.disc;
     $("disc-nome").dispatchEvent(new Event("change"));
@@ -102,7 +138,7 @@ function restaurarEstado() {
     currentDescription();
     clock.restaurar(e.timer);
     if (telaAtual !== "resumo") {
-      $("contador-sessao").textContent = `Sessão: ${clock.ciclosCompletos + 1}`;
+      $("contador-sessao").textContent = `Sessão: ${clock.ciclosCompletos + 1} de ${clock.config.sessoes}`;
       $("btn-pausar-continuar").innerHTML = clock.rodando
         ? '<i class="fa-solid fa-pause"></i> Pausar' : '<i class="fa-solid fa-play"></i> Continuar';
       show(e.tela);
@@ -114,12 +150,56 @@ setInterval(salvarEstado, 2000);
 window.addEventListener("pagehide", salvarEstado);
 document.addEventListener("visibilitychange", () => { if (document.hidden) salvarEstado(); });
 
-function showNotice(message, kind = "error") { const box = $("pomodoro-aviso"); box.textContent = message; box.dataset.kind = kind; box.hidden = !message; }
+function fecharAvisoErro() {
+  const modal = $("modal-aviso-erro");
+  if (!modal || modal.style.display === "none") return;
+  modal.style.display = "none";
+  if (telaAtual === "config") {
+    if (!disciplina()) {
+      ($("disc-nome").value === OUTRA_DISCIPLINA ? $("disc-outra") : $("disc-nome")).focus();
+    } else if (!$("disc-conteudo").value.trim()) {
+      $("disc-conteudo").focus();
+    }
+  }
+}
+
+function showNotice(message, kind = "error") {
+  document.addEventListener("click", e => {
+  if (e.target.closest("#btn-fechar-erro") || e.target === $("modal-aviso-erro")) {
+    fecharAvisoErro();
+  }
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("modal-aviso-erro")?.style.display === "flex") {
+    fecharAvisoErro();
+  }
+});
+
+  const box = $("pomodoro-aviso");
+  const modal = $("modal-aviso-erro");
+  if (!message) {
+    box.hidden = true;
+    if (modal) modal.style.display = "none";
+    return;
+  }
+  if (kind === "error" && modal) {
+    box.hidden = true;
+    $("erro-mensagem").textContent = message;
+    modal.style.display = "flex";
+    $("btn-fechar-erro")?.focus();
+    return;
+  }
+  box.textContent = message;
+  box.dataset.kind = kind;
+  box.hidden = false;
+}
+
 function config() {
-  const names = { foco: "input-foco", pausaCurta: "input-pausa-curta", pausaLonga: "input-pausa-longa", intervalosPausaLonga: "input-intervalo" };
+  const names = { foco: "input-foco", pausaCurta: "input-pausa-curta", pausaLonga: "input-pausa-longa", intervalosPausaLonga: "input-intervalo", sessoes: "input-sessoes" };
   const result = Object.fromEntries(Object.entries(names).map(([key, id]) => [key, Number($(id).value)]));
   const invalido = Object.entries(names).some(([key, id]) => !Number.isInteger(result[key]) || result[key] < 1 || result[key] > Number($(id).max));
-  if (invalido) throw new Error("Informe valores inteiros dentro dos limites de cada campo (foco e pausas até 60, intervalo até 10).");
+  if (invalido) throw new Error("Informe valores inteiros dentro dos limites de cada campo (foco e pausas até 60, intervalo até 10, sessões até 20).");
   return result;
 }
 function toggleRunning() {
@@ -148,23 +228,31 @@ function currentDescription() {
 }
 
 // Campos de tempo: só dígitos, no máximo 2
+document.querySelectorAll("[data-preset]").forEach(btn => {
+  btn.addEventListener("click", () => aplicarPreset(btn.dataset.preset));
+});
+
+// Campos de tempo: só dígitos, no máximo 2
 document.querySelectorAll(".config-tempos input").forEach(input => {
   input.addEventListener("input", () => {
     input.value = input.value.replace(/\D/g, "").slice(0, 2);
     if (Number(input.value) > Number(input.max)) input.value = input.max;
+    atualizarPresetAtivo();
   });
 });
 
 $("input-foco").addEventListener("input", () => { const n = Math.max(1, Number($("input-foco").value) || 1); $("timer-display-inicial").textContent = `${String(n).padStart(2, "0")}:00`; });
+
 $("btn-iniciar-sessao").addEventListener("click", async () => {
   showNotice("");
   const button = $("btn-iniciar-sessao"); button.disabled = true;
   try {
     if (!disciplina()) throw new Error($("disc-nome").value === OUTRA_DISCIPLINA ? "Digite o nome da disciplina." : "Escolha uma disciplina.");
+    if (!$("disc-conteudo").value.trim()) throw new Error("Informe o conteúdo que você vai estudar.");
     const values = config();
     sessionId = await iniciarSessao(disciplina(), $("disc-conteudo").value.trim(), values.foco);
     clock.resetar(); clock.configurar(values); currentDescription(); clock.iniciar();
-    $("contador-sessao").textContent = "Sessão: 1";
+    $("contador-sessao").textContent = `Sessão: 1 de ${values.sessoes}`;
     $("btn-pausar-continuar").innerHTML = '<i class="fa-solid fa-pause"></i> Pausar';
     show("andamento");
   } catch (e) { showNotice(e.message); }
