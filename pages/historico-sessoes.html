@@ -10,30 +10,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../css/global.css">
+  <link rel="stylesheet" href="../css/sidebar.css">
   <link rel="stylesheet" href="../css/grupos.css">
   <link rel="stylesheet" href="../css/historico-sessoes.css">
+  <script type="module" src="../js/sidebar.js"></script>
   <script type="module" src="../js/historico-sessoes.js"></script>
 </head>
 <body class="groups-app history-app">
-  <aside class="groups-sidebar">
-    <div>
-      <a class="groups-brand" href="pagina-inicial.html" aria-label="Studyholics, página inicial">
-        <img src="../assets/imagens/studyholics-mark.png" alt="">
-        <strong>Study<span>holics</span></strong>
-        <small>Estude. Evolua. Compartilhe</small>
-      </a>
-      <nav class="groups-nav" aria-label="Principal">
-        <a href="pagina-inicial.html"><i class="fa-solid fa-house"></i> Início</a>
-        <a href="pomodoro.html"><i class="fa-solid fa-book-open"></i> Estudar</a>
-        <a href="grupos.html"><i class="fa-solid fa-users"></i> Grupos</a>
-        <a href="perfil.html"><i class="fa-solid fa-user"></i> Perfil</a>
-      </nav>
-    </div>
-    <div class="groups-sidebar-bottom">
-      <a href="editar-perfil.html"><i class="fa-solid fa-gear" aria-hidden="true"></i> Configurações</a>
-      <button type="button" id="btn-sair"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sair</button>
-    </div>
-  </aside>
+  <aside id="sidebar"></aside>
   <div class="groups-shell">
     <header class="groups-topbar">
       <div class="history-top-title"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Seus estudos</div>
@@ -75,6 +59,5 @@
       </div>
     </main>
   </div>
-  <nav class="groups-mobile-nav" aria-label="Principal no celular"><a href="pagina-inicial.html"><i class="fa-solid fa-house"></i>Início</a><a href="pomodoro.html"><i class="fa-solid fa-book-open"></i>Estudar</a><a href="grupos.html"><i class="fa-solid fa-users"></i>Grupos</a><a href="perfil.html"><i class="fa-solid fa-user"></i>Perfil</a></nav>
 </body>
 </html>

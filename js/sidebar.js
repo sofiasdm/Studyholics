@@ -26,7 +26,7 @@ function montar() {
   aside.innerHTML = `
     <div>
       <div class="sh-logo">
-        <div class="sh-logo-img"><img src="../assets/imagens/studyholics-mark.png" alt="Studyholics"></div>
+        <div class="sh-logo-img"><img src="${logoPath}" alt="Studyholics"></div>
         <h1>Study<span>holics</span></h1>
         <p>Estude. Evolua. Compartilhe</p>
       </div>
@@ -52,3 +52,4 @@ montar();
 
 import "./topbar.js"; // botões do topo: perfil e notificações
 import "./auto-altura.js"; // caixas de texto que crescem com o conteúdo
+import logoPath from "../assets/imagens/studyholics-mark.png";
