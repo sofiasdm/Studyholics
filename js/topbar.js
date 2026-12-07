@@ -1,6 +1,5 @@
 // js/topbar.js
 // Barra do topo (busca, sino e foto): o botão de perfil abre o Perfil e o sino abre o pop-up de notificações.
-// Carregado pelo sidebar.js ou diretamente pela página.
 import { supabase } from "./supabaseClient.js";
 
 const cabecalho = document.querySelector("header");
@@ -159,7 +158,65 @@ if (sino && !sino.dataset.shNotifInit) {
         const listaGrupos = Array.isArray(grupos) ? grupos : [];
         const mapaStreaks = ofensivasGrupos && typeof ofensivasGrupos === "object" ? ofensivasGrupos : {};
 
-        // 1. Alerta de ofensiva coletiva de grupo em risco hoje
+        // 1. Mensagens e publicações recentes nos grupos do usuário
+        if (listaGrupos.length > 0) {
+          const idsGrupos = listaGrupos.map(g => g.id);
+          const nomesGrupos = Object.fromEntries(listaGrupos.map(g => [g.id, g.nome]));
+
+          const [resultadosMsgs, { data: posts }] = await Promise.all([
+            Promise.all(
+              listaGrupos.map(g =>
+                supabase.rpc("grupo_mensagens", { p_grupo: g.id }).then(({ data }) =>
+                  (Array.isArray(data) ? data : []).map(m => ({ ...m, id_grupo: g.id }))
+                )
+              )
+            ),
+            supabase.from("grupo_postagem")
+              .select("id, id_grupo, id_autor, autor, titulo, texto, criada_em")
+              .in("id_grupo", idsGrupos)
+              .neq("id_autor", uid)
+              .order("criada_em", { ascending: false })
+              .limit(4),
+          ]);
+
+          const msgs = resultadosMsgs
+            .flat()
+            .filter(m => String(m.id_usuario) !== String(uid))
+            .sort((a, b) => Date.parse(b.criada_em) - Date.parse(a.criada_em))
+            .slice(0, 5);
+
+          msgs.forEach(m => {
+            const autor = m.nome ? `${m.nome}: ` : "";
+            const resumoMsg = `${autor}${m.texto || "Enviou uma mensagem"}`.slice(0, 65);
+            lista.push({
+              id: `msg-${m.id}`,
+              icone: "fa-comments",
+              corBg: "#e0f2fe",
+              corIcone: "#0284c7",
+              titulo: `Nova mensagem em ${nomesGrupos[m.id_grupo] || "Grupo"}`,
+              descricao: resumoMsg,
+              link: `grupos.html?grupo=${encodeURIComponent(m.id_grupo)}`,
+              quando: tempoRelativo(m.criada_em),
+            });
+          });
+
+          (posts || []).forEach(p => {
+            const autor = p.autor ? `${p.autor}: ` : "";
+            const resumoPost = `${autor}${p.titulo || p.texto || "Nova publicação no feed"}`.slice(0, 65);
+            lista.push({
+              id: `post-${p.id}`,
+              icone: "fa-newspaper",
+              corBg: "#e0e7ff",
+              corIcone: "#4338ca",
+              titulo: `Novo post em ${nomesGrupos[p.id_grupo] || "Grupo"}`,
+              descricao: resumoPost,
+              link: `grupos.html?grupo=${encodeURIComponent(p.id_grupo)}`,
+              quando: tempoRelativo(p.criada_em),
+            });
+          });
+        }
+
+        // 2. Alerta de ofensiva coletiva de grupo em risco hoje
         listaGrupos.forEach(g => {
           const st = mapaStreaks[String(g.id)];
           if (st && Number(st.dias_seguidos) > 0 && !st.ativa_hoje) {
@@ -178,55 +235,6 @@ if (sino && !sino.dataset.shNotifInit) {
             });
           }
         });
-
-        // 2. Mensagens e publicações recentes nos grupos do usuário
-        if (listaGrupos.length > 0) {
-          const idsGrupos = listaGrupos.map(g => g.id);
-          const nomesGrupos = Object.fromEntries(listaGrupos.map(g => [g.id, g.nome]));
-
-          const [{ data: msgs }, { data: posts }] = await Promise.all([
-            supabase.from("mensagem_grupo")
-              .select("id, id_grupo, id_usuario, conteudo, criado_em")
-              .in("id_grupo", idsGrupos)
-              .neq("id_usuario", uid)
-              .order("criado_em", { ascending: false })
-              .limit(2),
-            supabase.from("post_grupo")
-              .select("id, id_grupo, id_usuario, titulo, texto, criado_em")
-              .in("id_grupo", idsGrupos)
-              .neq("id_usuario", uid)
-              .order("criado_em", { ascending: false })
-              .limit(2),
-          ]);
-
-          (msgs || []).forEach(m => {
-            const resumoMsg = (m.conteudo || "Enviou uma mídia").slice(0, 55);
-            lista.push({
-              id: `msg-${m.id}`,
-              icone: "fa-comments",
-              corBg: "#e0f2fe",
-              corIcone: "#0284c7",
-              titulo: `Nova mensagem em ${nomesGrupos[m.id_grupo] || "Grupo"}`,
-              descricao: resumoMsg,
-              link: `grupos.html?grupo=${encodeURIComponent(m.id_grupo)}`,
-              quando: tempoRelativo(m.criado_em),
-            });
-          });
-
-          (posts || []).forEach(p => {
-            const resumoPost = (p.titulo || p.texto || "Nova publicação no feed").slice(0, 55);
-            lista.push({
-              id: `post-${p.id}`,
-              icone: "fa-newspaper",
-              corBg: "#e0e7ff",
-              corIcone: "#4338ca",
-              titulo: `Novo post em ${nomesGrupos[p.id_grupo] || "Grupo"}`,
-              descricao: resumoPost,
-              link: `grupos.html?grupo=${encodeURIComponent(p.id_grupo)}`,
-              quando: tempoRelativo(p.criado_em),
-            });
-          });
-        }
 
         // 3. Status da ofensiva individual de estudo
         const dias = Number(ofensiva) || 0;
@@ -301,4 +309,7 @@ if (sino && !sino.dataset.shNotifInit) {
   document.addEventListener("keydown", e => { if (e.key === "Escape") fechar(); });
 
   carregarNotificacoes();
+  setInterval(() => {
+    if (!document.hidden) carregarNotificacoes();
+  }, 25000);
 }
